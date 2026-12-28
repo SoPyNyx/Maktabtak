@@ -1,0 +1,87 @@
+name: build-apps
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Signing key (created once, so updates keep your data)
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add -f debug.keystore && git commit -m "add signing key" && git push
+          fi
+          mkdir -p ~/.android && cp debug.keystore ~/.android/
+      - name: Build APK
+        run: |
+          mkdir -p app/www
+          cp index.html sw.js manifest.webmanifest icon-*.png app/www/
+          cd app
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install -D @capacitor/cli@7
+          npx cap init "مكتبتك" io.github.sopynyx.maktabtak --web-dir www
+          npx cap add android
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in $RES/mipmap-*dpi; do
+            cp www/icon-192.png $d/ic_launcher.png
+            cp www/icon-192.png $d/ic_launcher_round.png
+          done
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maktabtak-android
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build EXE
+        shell: bash
+        run: |
+          mkdir desk
+          cp index.html manifest.webmanifest icon-*.png desk/
+          cd desk
+          cat > main.js <<'JS'
+          const { app, BrowserWindow, shell } = require("electron");
+          app.whenReady().then(() => {
+            const w = new BrowserWindow({ width: 1200, height: 800, autoHideMenuBar: true });
+            w.webContents.setWindowOpenHandler(({ url }) => {
+              if (url.startsWith("https://")) shell.openExternal(url);
+              return { action: "deny" };
+            });
+            w.loadFile("index.html");
+          });
+          app.on("window-all-closed", () => app.quit());
+          JS
+          cat > package.json <<'JSON'
+          {
+            "name": "maktabtak",
+            "version": "1.0.0",
+            "main": "main.js",
+            "build": {
+              "appId": "io.github.sopynyx.maktabtak",
+              "productName": "مكتبتك",
+              "files": ["main.js", "index.html", "manifest.webmanifest", "icon-*.png"],
+              "win": { "target": "portable", "icon": "icon-512.png" },
+              "portable": { "artifactName": "maktabtak.exe" }
+            }
+          }
+          JSON
+          npm install -D electron@38 electron-builder@26
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maktabtak-windows
+          path: desk/dist/maktabtak.exe
