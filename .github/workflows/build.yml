@@ -30,6 +30,8 @@ jobs:
           npm install -D @capacitor/cli@7
           npx cap init "مكتبتك" io.github.sopynyx.maktabtak --web-dir www
           npx cap add android
+                    sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          grep -q sensorLandscape android/app/src/main/AndroidManifest.xml
           RES=android/app/src/main/res
           rm -rf $RES/mipmap-anydpi-v26
           for d in $RES/mipmap-*dpi; do
