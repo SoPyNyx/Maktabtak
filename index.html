@@ -512,7 +512,7 @@ function burst(el){var r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top
 function layout(){
   var W=innerWidth,H=innerHeight,dp=Math.min(devicePixelRatio||1,2),c=$("libc");
   c.width=W*dp;c.height=H*dp;var x=c.getContext("2d");x.setTransform(dp,0,0,dp,0,0);
-  var rows=4,rh=H/rows,sh=rh-14,HR=2,ids=[0,1,2,3,4].filter(function(i){return S.on[i]}),N=ids.length||1,bw=Math.min(clamp(W*.055,64,100),(W-24)/N*.72),gap=Math.min(clamp(W*.085,70,150),(W-24-N*bw)/Math.max(1,N-1));
+  var low=H<520&&W>H,rows=low?2:4,rh=H/rows,sh=rh-14,HR=low?1:2,ids=[0,1,2,3,4].filter(function(i){return S.on[i]}),N=ids.length||1,bw=Math.min(clamp(W*.055,64,100),(W-24)/N*.72),gap=Math.min(clamp(W*.085,70,150),(W-24-N*bw)/Math.max(1,N-1));
   for(var z=0;z<5;z++){var cc=S.col[z],own=typeof cc=="string";C[z]=own?accent(cc):PAL[cc][0];BK[z]=own?cc:PAL[cc][1]}
   G=[];var x0=(W-N*bw-(N-1)*gap)/2;ids.forEach(function(i,p){var h=Math.min(sh*[1.04,.98,1.1,1,1.06][i],320);
     G[i]={r:HR,w:bw,h:h,left:x0+p*(bw+gap),top:HR*rh+sh-h}});
@@ -532,7 +532,7 @@ function layout(){
     while(bx<W){
       if(R()<.05){bx+=16+R()*30;continue}
       var w=16+R()*22,h=sh*(.6+R()*.36),col=pal[(R()*pal.length)|0],lean=R()<.035?.14+R()*.1:0;
-      var hero=r==2&&G.filter(function(q){return bx+w>q.left-30&&bx<q.left+q.w+30})[0];if(hero){bx=hero.left+hero.w+30;continue}
+      var hero=r==HR&&G.filter(function(q){return bx+w>q.left-30&&bx<q.left+q.w+30})[0];if(hero){bx=hero.left+hero.w+30;continue}
       book(bx,base,w,h,col,lean);bx+=w+(lean?h*.14:0)+.6}
     var gp=x.createLinearGradient(0,base,0,base+9);gp.addColorStop(0,"#8a5b34");gp.addColorStop(.25,"#6b4527");gp.addColorStop(1,"#2d1a0d");x.fillStyle=gp;x.fillRect(0,base,W,9);
     x.fillStyle="rgba(255,220,160,.5)";x.fillRect(0,base,W,1.4)}
@@ -1760,5 +1760,24 @@ if(!S.user)welcome();else{applyUser();toast("أهلًا بيك تاني 👋")}
 #rot b{font-size:24px}#rot p{margin:0;opacity:.8;line-height:1.8}#rot .ph{font-size:80px;animation:rot 2.2s ease-in-out infinite}
 #rot button{margin-top:22px;border:0;background:none;color:#ffe9b8;opacity:.6;text-decoration:underline;font:700 13px Cairo,sans-serif}}
 @keyframes rot{40%,80%{transform:rotate(-90deg)}}</style>
+<style>
+@media(orientation:landscape) and (max-height:520px){#ttl{top:calc(6px + env(safe-area-inset-top,0px))}#ttl h1{font-size:28px}#ttl p{font-size:13px}}
+</style>
+<script>
+(function(){
+  /* ملء الشاشة أول ما تلمس الموبايل وهو بالعرض */
+  document.addEventListener("click",function(){
+    if(!matchMedia("(orientation:landscape) and (pointer:coarse)").matches)return;
+    if(document.fullscreenElement||document.webkitFullscreenElement)return;
+    var el=document.documentElement,go=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(!go)return;
+    var p=go.call(el,{navigationUI:"hide"});if(p&&p.catch)p.catch(function(){});
+  },true);
+  /* إعادة ظبط المقاسات بعد ما اللفة تخلص، عشان الرسمة ما تتمطّش */
+  function fix(){[150,500].forEach(function(t){setTimeout(function(){dispatchEvent(new Event("resize"))},t)})}
+  addEventListener("orientationchange",fix);
+  document.addEventListener("fullscreenchange",fix);
+})();
+</script>
 </body>
 </html>
